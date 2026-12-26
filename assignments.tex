@@ -1,0 +1,184 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+
+\title{\textbf{Assignment 2 and Assignment 3}}
+\author{Written in ASD-STE100 Simplified Technical English}
+\date{25 December 2026}
+
+\begin{document}
+\maketitle
+
+%=====================================================================
+\section*{Assignment 2}
+\addcontentsline{toc}{section}{Assignment 2}
+
+%---------------------------------------------------------------------
+\subsection*{Question 1: Self-rating}
+
+Scale: \textbf{A} = I can write the code alone. \textbf{B} = I can write the code with supervision.
+\textbf{C} = I have little or no knowledge.
+
+\begin{center}
+\begin{tabular}{@{}lcl@{}}
+\toprule
+\textbf{Area} & \textbf{Rating} & \textbf{Evidence} \\
+\midrule
+LLM           & B & I built an LLM chat agent with retrieval, with supervision. \\
+AI            & B & I connected OCR, speech and LLM models, with supervision. \\
+Machine Learning & B & I use and evaluate models. I train models with supervision. \\
+Deep Learning & B & I run transformer models (Nougat, T5), with supervision. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%---------------------------------------------------------------------
+\subsection*{Question 2: Key architectural components of an LLM chatbot}
+
+An LLM chatbot has more parts than the model. The model only makes text.
+The other parts give the model the correct data, keep it safe and send the answer to the user.
+Figure~\ref{fig:arch} shows the high-level architecture.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=3pt,align=center,minimum height=0.9cm,minimum width=2.4cm,font=\small},
+  db/.style={box,fill=blue!6},
+  ar/.style={-{Stealth[length=2mm]},thick}]
+\node[box] (ui) {User interface\\(web, chat)};
+\node[box,right=1.0cm of ui] (api) {API and\\orchestrator};
+\node[box,right=1.0cm of api,fill=orange!10] (llm) {LLM\\(model server)};
+\node[box,below=0.9cm of api] (ret) {Retriever\\(search + rerank)};
+\node[db,left=1.0cm of ret] (mem) {Chat history\\(database)};
+\node[db,right=1.0cm of ret] (vdb) {Vector database\\+ keyword index};
+\node[box,below=0.9cm of vdb] (ing) {Ingestion\\(parse, chunk, embed)};
+\node[box,left=1.0cm of ing] (docs) {Source documents};
+\node[box,above=0.6cm of api,fill=red!6] (guard) {Guardrails, auth, quotas, logs};
+\draw[ar] (ui) -- (api);
+\draw[ar] (api) -- (ui);
+\draw[ar] (api) -- (llm);
+\draw[ar] (api) -- (ret);
+\draw[ar] (ret) -- (vdb);
+\draw[ar] (api) -- (mem);
+\draw[ar] (docs) -- (ing);
+\draw[ar] (ing) -- (vdb);
+\draw[thick,dashed] (guard) -- (api);
+\end{tikzpicture}
+\caption{High-level architecture of an LLM chatbot with retrieval (RAG).}
+\label{fig:arch}
+\end{figure}
+
+\textbf{Components}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{User interface.} The user types a question here. The interface shows the answer word by word (streaming). It also shows the sources.
+\item \textbf{API and orchestrator.} This is the control layer. It receives the question, gets the context, builds the prompt and calls the LLM. It also stores the answer.
+\item \textbf{LLM.} The LLM makes the answer from the prompt. You can use a hosted API or your own model server. Select the model for quality, speed and cost.
+\item \textbf{Prompt template.} The template has the system instructions, the context and the question. The instructions tell the model to use only the given context and to cite it.
+\item \textbf{Conversation memory.} A database keeps the chat history. The orchestrator sends the last turns with each question. Thus the model knows the conversation.
+\item \textbf{Ingestion pipeline.} This pipeline prepares the knowledge before users ask questions. It parses the documents, cuts them into chunks and changes each chunk into a vector (embedding).
+\item \textbf{Vector database and keyword index.} These store the chunks and their vectors. They find the chunks that are near the question in meaning or in words.
+\item \textbf{Retriever and reranker.} The retriever gets the top chunks. A reranker puts the best chunks first. Hybrid search (vectors plus BM25) usually gives better results than one method.
+\item \textbf{Tools (agent).} The model can call functions, for example ``search'' or ``read section''. Then the model collects evidence in steps before it answers.
+\item \textbf{Guardrails and security.} These parts do a check of the input and the output. They block prompt injection, unsafe content and data from other users. They also apply rate limits.
+\item \textbf{Monitoring and evaluation.} Logs record latency, cost and errors. A test set of questions measures retrieval quality and answer quality after each change.
+\end{enumerate}
+
+\textbf{Approach (high level)}
+\begin{enumerate}[leftmargin=*]
+\item Define the use case, the users and the data sources.
+\item Build the ingestion pipeline: parse, chunk, embed and index the documents.
+\item Build the query path: retrieve, rerank, build the prompt, call the LLM and stream the answer.
+\item Add citations, so that the user can examine each source.
+\item Add memory, guardrails, authentication and quotas.
+\item Make a test set. Measure retrieval and answers. Then improve the chunking, the prompt and the model.
+\item Deploy the system. Monitor cost, latency and errors.
+\end{enumerate}
+
+%---------------------------------------------------------------------
+\subsection*{Question 3: Vector databases}
+
+\textbf{What is a vector database?}
+
+An embedding model changes text (or an image) into a vector. A vector is a list of numbers, for example 768 numbers.
+Texts with a similar meaning get vectors that are near each other.
+A vector database stores these vectors with their data. It finds the nearest vectors to a query vector.
+This operation is \emph{similarity search}. The database measures the distance with cosine similarity, dot product or Euclidean distance.
+
+A full comparison with all vectors is too slow for millions of items.
+Thus vector databases use an \emph{approximate nearest neighbour} (ANN) index, for example HNSW or IVF.
+The index finds almost the best results in a few milliseconds. It gives some accuracy for much more speed.
+
+A vector database also has these functions:
+\begin{itemize}[leftmargin=*]
+\item Metadata filters, for example ``only documents of this user''.
+\item Hybrid search, which combines vector search with keyword search.
+\item Insert, update and delete operations, backups and replication.
+\end{itemize}
+
+Common examples: \textbf{pgvector} (a PostgreSQL extension), \textbf{Qdrant}, \textbf{Milvus}, \textbf{Weaviate}, \textbf{Pinecone} (managed service) and \textbf{FAISS} (a library, not a full database).
+
+\medskip
+\textbf{Hypothetical problem}
+
+ScienceChat lets a user upload scientific papers and chat with one paper.
+The new feature is \emph{library search}: the user asks one question about all of the papers in the library.
+The system must find the correct paragraphs in all papers of this user only.
+
+\begin{itemize}[leftmargin=*]
+\item Users: 1{,}000. Each user has approximately 50 papers.
+\item Each paper has approximately 200 paragraphs. Thus the total is approximately 10 million vectors.
+\item Each vector has 768 dimensions (SPECTER2 embeddings).
+\item The search must filter by user and return results in less than 100 ms.
+\end{itemize}
+
+\textbf{My selection: PostgreSQL with pgvector}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{The system already uses PostgreSQL.} The paragraphs, users and documents are in PostgreSQL now. pgvector adds one column and one index. We do not operate a new service.
+\item \textbf{Security filters are easy.} The query uses \texttt{WHERE owner\_id = :user} and a vector search in one SQL statement. Thus a user cannot get paragraphs from a different user.
+\item \textbf{The data stays consistent.} A new conversion replaces the paragraphs and their vectors in one transaction. Thus the vectors do not become old.
+\item \textbf{Hybrid search is possible.} PostgreSQL full-text search gives the keyword results. We combine them with the vector results (reciprocal rank fusion).
+\item \textbf{The scale is sufficient.} An HNSW index in pgvector can search 10 million vectors fast on one server, especially when each query filters by one user.
+\item \textbf{The cost is low.} There is no additional licence or managed-service fee. Backups use the current PostgreSQL backup.
+\end{enumerate}
+
+\textbf{When I select a different database}
+\begin{itemize}[leftmargin=*]
+\item \textbf{Qdrant or Milvus:} if the data increases to hundreds of millions of vectors, or if search load is very high. These databases scale horizontally and have strong filter support.
+\item \textbf{Pinecone:} if the team must not operate servers and accepts the cost of a managed service.
+\item \textbf{FAISS:} for a fixed data set in memory, for example a research experiment.
+\end{itemize}
+
+%=====================================================================
+\clearpage
+\section*{Assignment 3}
+\addcontentsline{toc}{section}{Assignment 3}
+
+\subsection*{Project link}
+
+\textbf{ScienceChat:} \url{https://sciencechat.org}
+
+ScienceChat changes a scientific PDF into readable text with LaTeX formulas.
+It reads each paragraph aloud, with correct speech for the formulas.
+It also lets the user chat with the paper, and each answer cites the source paragraphs.
+
+\subsection*{Why it is difficult}
+
+\begin{enumerate}[leftmargin=*]
+\item Scientific PDFs mix text, tables and formulas. The OCR model (Nougat) must change each formula into correct LaTeX and align each paragraph with its position on the PDF page.
+\item Text-to-speech cannot read LaTeX. A T5 model changes each formula into spoken English, for example $x^2/2$ into ``x squared over two'', before the speech engine makes the audio.
+\item The chat must cite the exact paragraphs. An agent searches a section tree with BM25 and SPECTER2 vectors, streams the answer and links each citation back to the PDF.
+\end{enumerate}
+
+\end{document}
